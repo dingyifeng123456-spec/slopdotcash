@@ -87,7 +87,8 @@ export function screeningProposal(raw: string, prior: ReadonlySet<string>): Scre
   const reason = boundedText(value.reason, 2000)
   if (reason === undefined) return undefined
   const listed = value.duplicateCaseIds
-  return { decision: value.decision, reason, duplicateCaseIds: Array.isArray(listed) ? priorMatches(listed, prior) : [] }
+  if (!Array.isArray(listed)) return undefined
+  return { decision: value.decision, reason, duplicateCaseIds: priorMatches(listed, prior) }
 }
 
 export function appealDraft(raw: string): AppealDraft | undefined {
