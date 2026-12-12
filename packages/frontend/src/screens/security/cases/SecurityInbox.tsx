@@ -8,6 +8,7 @@ import { loginHrefFor, useSession } from "../../../app/useSession.ts";
 import { useView } from "../../account/useView.ts";
 import { run, useMounted } from "../program/hooks.ts";
 import { type CaseList, type SecurityCase, caseOf } from "./case.schema.ts";
+import { caseAddress } from "./caseAddress.ts";
 import { CaseDetail, type PaymentSlot } from "./CaseDetail.tsx";
 import { type CaseRows, type CaseRowsSlot, SecurityReports } from "./LinkReports.tsx";
 import { utc } from "../program/summary.ts";
@@ -152,11 +153,7 @@ function InboxContent({ runtime, section, owner, embedded, payment }: ContentPro
   const open = (caseId: string | null) => {
     setSelected(caseId);
     if (typeof location !== "undefined" && typeof history !== "undefined") {
-      const query = new URLSearchParams(location.search);
-      if (caseId) query.set("case", caseId);
-      else query.delete("case");
-      const suffix = query.size > 0 ? `?${query}` : "";
-      history.replaceState(history.state, "", `${embedded ? "/inbox" : "/security"}${suffix}`);
+      history.replaceState(history.state, "", caseAddress(location.pathname, location.search, location.hash, caseId ?? undefined));
     }
     if (caseId) {
       reload();
