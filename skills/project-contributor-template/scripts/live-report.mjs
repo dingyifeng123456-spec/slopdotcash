@@ -139,6 +139,14 @@ const DEFAULT_CONTRIBUTOR_READY_LABELS = [
 ];
 const TRUSTED_CLAIM_ASSOCIATIONS = new Set(["COLLABORATOR", "MEMBER", "OWNER"]);
 const EVIDENCE_MARKER_RE = /<!--\s*evidence-row:([a-z0-9-]+)\s*-->/gi;
+const markerComment = /^<!--\s*evidence-row:[a-z0-9-]+\s*-->$/i;
+
+// Evidence hidden in an HTML comment does not count: GitHub does not render it. The
+// evidence-row marker itself is a comment and stays; comments inside fenced or
+// inline code are rendered as text, so code segments are left alone.
+function visibleEvidenceText(text) {
+  return text.split(/(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`]*`)/g).map((segment, index) => index % 2 === 1 ? segment : segment.replace(/<!--[\s\S]*?(?:-->|$)/g, (comment) => markerComment.test(comment) ? comment : "")).join("");
+}
 const NA_WITH_REASON_RE =
   /\bN\/?A\b\s*[-:\u2013\u2014]\s*(?!<[^>]+>)(?!\[[^\]]+\])([^\r\n]+)/i;
 const CLAIM_WINDOW_MS = CLAIM_RECENCY_DAYS * 24 * 60 * 60 * 1000;
@@ -2810,7 +2818,7 @@ export function auditCommentDisclosures(comments) {
 }
 
 export function extractEvidenceRows(body) {
-  const source = nullableText(body, "PR body");
+  const source = visibleEvidenceText(nullableText(body, "PR body"));
   const markers = [...source.matchAll(EVIDENCE_MARKER_RE)].map((match) => ({
     id: match[1].toLowerCase(),
     start: match.index,
