@@ -18,12 +18,12 @@ describe("project X link app routes", () => {
       "@home",
       "explore",
     ]) {
-      expect(normalizeXInput(input), input).toBeUndefined();
+      expect(normalizeXInput(input).ok, input).toBe(false);
     }
   });
 
   it(`still accepts a real profile (${citation})`, () => {
-    expect(normalizeXInput("https://x.com/slopdotcash")).toBeDefined();
-    expect(normalizeXInput("@slopdotcash")).toBeDefined();
+    expect(normalizeXInput("https://x.com/slopdotcash").ok).toBe(true);
+    expect(normalizeXInput("@slopdotcash").ok).toBe(true);
   });
 });
