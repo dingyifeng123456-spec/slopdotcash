@@ -391,6 +391,13 @@ export effect function observeFixProgrammeFunding(input: ObserveFundingInput) {
     asset: input.asset,
     free: minorToLimbs(input.freeMinor),
   }
+  if (
+    snapshot.observedAt <= loaded.model.funds.observedAt ||
+    snapshot.asset !== loaded.model.asset ||
+    (loaded.model.funds.finalized && !snapshot.finalized)
+  ) {
+    return try refuse(409, "stale_funding_snapshot", "funding snapshot must advance monotonically")
+  }
   const next = try stepModel(loaded.model, { type: "observeFunding", snapshot }, input.observerId, "stale_funding_observation", "funding snapshot must advance monotonically and not lie in the future")
   const observedIso = try isoAt(next.funds.observedAt)
   const at = try isoNow()
