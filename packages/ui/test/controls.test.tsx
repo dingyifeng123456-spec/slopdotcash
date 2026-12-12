@@ -89,6 +89,31 @@ it("copies, settles back to ready via AbortSignal.timeout, and keeps failure unt
   }
 });
 
+it("binds the copy result to its text: a new text starts ready", async () => {
+  const copied: string[] = [];
+  const onCopy = (value: string) => {
+    copied.push(value);
+    return Promise.resolve();
+  };
+  const host = show(<CopyButton text="first value" label="Copy value" onCopy={onCopy} />);
+  const button = host.querySelector<HTMLButtonElement>("button")!;
+  await act(async () => {
+    button.click();
+    await Promise.resolve();
+  });
+  expect(button.getAttribute("data-copy")).toBe("Copied");
+  act(() => {
+    root?.render(<CopyButton text="second value" label="Copy value" onCopy={onCopy} />);
+  });
+  expect(button.getAttribute("data-copy")).toBe("Ready");
+  await act(async () => {
+    button.click();
+    await Promise.resolve();
+  });
+  expect(copied).toEqual(["first value", "second value"]);
+  expect(button.getAttribute("data-copy")).toBe("Copied");
+});
+
 it("moves focus to the opposite pagination button when reaching an end of a two-page list", () => {
   function TwoPages() {
     const [state, send] = usePagination({ page: 1, pages: 2 });
