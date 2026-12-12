@@ -16,6 +16,7 @@ const ACCOUNT = /^[1-9][0-9]{0,19}$/u;
 const WALLET = /^0x[0-9a-f]{40}$/u;
 const DIGEST = /^0x[0-9a-f]{64}$/u;
 const COUNTED = new Set(["accrued", "project_cap", "pool_cap"]);
+const OUTCOMES = new Set([...COUNTED, "window_closed", "held", "referrer_excluded", "asset_not_eligible"]);
 const MODES = new Set(["dry_run", "live"]);
 const MALFORMED_WALLET = " ";
 const ZERO: Amount = [0];
@@ -175,6 +176,10 @@ function identityMatches(evidence: FileEvidence, accruals: ReadonlyArray<unknown
     generatedAt <= nowMillis &&
     field(field(body, "parameters"), "claimChain") === CLAIM_CHAIN &&
     accruals !== undefined &&
+    accruals.every((entry) => {
+      const outcome = field(entry, "outcome");
+      return typeof outcome === "string" && OUTCOMES.has(outcome);
+    }) &&
     referrers !== undefined
   );
 }
