@@ -95,7 +95,7 @@ export effect function sendOwnerReminders(queue: ReadonlyArray<SecurityQueueProj
                     ))
           )
          WHERE p.id = ${entry.projectId}
-           AND json_type(p.manifest, '$.securityBounty.approvers.technical') IS NULL
+           AND (json_type(p.manifest, '$.securityBounty.approvers.technical') IS NULL OR json_type(p.manifest, '$.securityBounty.approvers.technical') = 'null' OR (json_type(p.manifest, '$.securityBounty.approvers.technical') = 'array' AND json_array_length(p.manifest, '$.securityBounty.approvers.technical') = 0))
       ) audience
      WHERE typeof(audience.recipient) = 'text' AND length(audience.recipient) BETWEEN 1 AND 20
        AND audience.recipient GLOB '[1-9]*' AND audience.recipient NOT GLOB '*[^0-9]*'
