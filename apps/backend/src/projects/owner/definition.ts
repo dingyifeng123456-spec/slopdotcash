@@ -891,12 +891,18 @@ function validateProjectDefinition(value: unknown, { trusted, historical }: Defi
   const modelPolicy = record(project.modelPolicy, "project.modelPolicy");
   exactKeys(modelPolicy, ["disclosureRequired", "mode"], "project.modelPolicy");
   if (modelPolicy.mode !== "open-declared" || modelPolicy.disclosureRequired !== true) fail("project.modelPolicy must allow every declared model and require disclosure");
+  // X app routes are not profiles: x.com/home is the timeline, not a handle named home.
+  const xAppRoutes = new Set([
+    "about", "account", "compose", "download", "explore", "followers", "following", "hashtags",
+    "help", "home", "i", "intent", "jobs", "login", "logout", "messages", "notifications",
+    "privacy", "search", "settings", "share", "signup", "tos", "welcome",
+  ]);
   const links = record(project.links, "project.links");
   if (!Object.hasOwn(links, "repository") || !Object.hasOwn(links, "issues")) fail("project.links must include repository and issues");
   for (const [name, link] of Object.entries(links)) {
     text(name, "project link name", { max: 40, pattern: /^[a-z][a-z0-9-]*$/u });
     const checked = url(link, `project.links.${name}`, name === "x" ? "https://x.com" : undefined, historical);
-    if (name === "x" && (URL.parse(checked)?.search !== "" || !/^\/[A-Za-z0-9_]{1,15}$/u.test(pathOf(checked)))) fail("project.links.x must be an X profile URL");
+    if (name === "x" && (URL.parse(checked)?.search !== "" || !/^\/[A-Za-z0-9_]{1,15}$/u.test(pathOf(checked)) || xAppRoutes.has(pathOf(checked).slice(1).toLowerCase()))) fail("project.links.x must be an X profile URL");
   }
   return project;
 }
