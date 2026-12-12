@@ -167,6 +167,10 @@ effect function introductionHandler(actor: Actor) {
     dailyIntroLimit,
   )
   if (delivered === undefined) {
+    const stillEligible = try findOptedInTarget(targetLogin)
+    if (stillEligible === undefined || stillEligible.github_id !== target.github_id) {
+      throw refused(404, "recruiting_not_opted_in", "This contributor is not opted in to recruiting introductions.")
+    }
     if ((try recentIntroCountForRequester(actor.githubId, nowMs)) >= dailyIntroLimit) {
       throw refused(429, "rate_limited", "Too many introduction requests today. Try again tomorrow.")
     }
