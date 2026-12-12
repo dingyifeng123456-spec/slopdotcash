@@ -172,7 +172,8 @@ effect function fresh(reply: ReplyClient, found: Signed, now: number, forced: bo
     return tokens.refused ? "ended" : "busy"
   }
   if (tokens.did !== session.did) return "ended"
-  return try storeRefreshed(reply.storeKey, tokenHash, session, { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, accessEndsAt: now + tokens.expiresIn, authNonce: tokens.nonce })
+  const stored = try storeRefreshed(reply.storeKey, tokenHash, session, { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, accessEndsAt: now + tokens.expiresIn, authNonce: tokens.nonce }, now)
+  return stored ?? "ended"
 }
 
 effect function written(tokenHash: string, session: Session, nonce: string | undefined, target: ReplyTarget, text: string, createdAt: string) {
