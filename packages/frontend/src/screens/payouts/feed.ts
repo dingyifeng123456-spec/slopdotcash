@@ -19,7 +19,7 @@ interface Feed<A> {
 
 const feeds = new WeakMap<object, Map<string, Feed<unknown>>>();
 
-function feedOf<A, E, R>(runtime: ManagedRuntime.ManagedRuntime<R, unknown>, key: string, follow: Follow<A, E, R>): Feed<A> {
+export function feedOf<A, E, R>(runtime: ManagedRuntime.ManagedRuntime<R, unknown>, key: string, follow: Follow<A, E, R>): Feed<A> {
   const keyed = feeds.get(runtime) ?? new Map<string, Feed<unknown>>();
   feeds.set(runtime, keyed);
   const known = keyed.get(key) as Feed<A> | undefined;
@@ -27,16 +27,20 @@ function feedOf<A, E, R>(runtime: ManagedRuntime.ManagedRuntime<R, unknown>, key
   const listeners = new Set<() => void>();
   let stop: (() => void) | undefined;
   let held = false;
+  let generation = 0;
   const show = (next: Fed<A>) => {
     feed.shown = next;
     for (const listener of listeners) listener();
   };
   const start = () => {
-    const fiber = runtime.runFork(follow((value) => Effect.sync(() => show({ value, settled: true, failed: false })), () => feed.shown.value));
+    // A superseded run must not publish over its successor: interrupting the fiber is
+    // asynchronous, so the generation decides whose answer may show.
+    const run = ++generation;
+    const fiber = runtime.runFork(follow((value) => Effect.sync(() => { if (run === generation) show({ value, settled: true, failed: false }); }), () => feed.shown.value));
     fiber.addObserver((exit) => {
-      if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) show({ ...feed.shown, settled: true, failed: true });
+      if (run === generation && Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) show({ ...feed.shown, settled: true, failed: true });
     });
-    stop = () => fiber.interruptUnsafe();
+    stop = () => { generation++; fiber.interruptUnsafe(); };
   };
   const feed: Feed<A> = {
     shown: { value: undefined, settled: false, failed: false },
