@@ -14,7 +14,7 @@ export interface AdvisoryIdentity {
   readonly ghsa: string
 }
 
-const advisoryStateValues: ReadonlySet<string> = new Set(["triage", "draft", "published", "closed"])
+const advisoryStateValues: ReadonlySet<string> = new Set(["triage", "draft", "published", "closed", "withdrawn"])
 const batchSize = 50
 
 export effect function recordAdvisoryStates(repository: string, reports: ReadonlyArray<PrivateReport>) {
