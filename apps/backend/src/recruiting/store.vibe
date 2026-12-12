@@ -273,6 +273,7 @@ export effect function deliverInboxIntroduction(input: NewIntroduction, nowMs: n
       ${input.company}, ${input.roleTitle}, ${input.message}, ${input.projectId}, ${eventKey}, ${at}
     WHERE NOT EXISTS (SELECT 1 FROM recruiting_introductions
         WHERE requester_github_id = ${input.requesterGithubId} AND target_github_id = ${input.targetGithubId} AND created_at >= ${pairSince})
+      AND EXISTS (SELECT 1 FROM points_members m JOIN recruiting_opt_in r ON r.github_id = m.github_id WHERE m.github_id = ${input.targetGithubId} AND lower(m.login) = lower(${input.targetLogin}) AND m.closed_at IS NULL AND m.public = 1 AND r.opted_in = 1 AND ${soleHolderOf(input.targetLogin)})
       AND (SELECT count(*) FROM recruiting_introductions
         WHERE requester_github_id = ${input.requesterGithubId} AND created_at >= ${daySince}) < ${dailyLimit}`,
     sql`INSERT INTO notifications (event_key, recipient_github_id, kind, subject, detail, action_path, source_at, created_at)
