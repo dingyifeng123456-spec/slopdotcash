@@ -423,12 +423,18 @@ describe('polyglot Studio model simulation (spec/index.md, "Story: Preview the a
     });
     const staying = holdSimWorker();
     const leaving = holdSimWorker();
-    const waiting = simulateModule(root, "door", {});
-    await leaving();
-    await leaving();
-    const answered = await waiting;
-    const pending = simulateModule(root, "door", { state: answered.state, event: { type: "open" } });
-    await staying();
-    expect([answered.available, answered.state, await pending]).toEqual([true, { open: false }, { available: false, module: "door", error: "simulation worker closed" }]);
+    // The holds end even when a step fails, so no later test in this file inherits them.
+    try {
+      const waiting = simulateModule(root, "door", {});
+      await leaving();
+      await leaving();
+      const answered = await waiting;
+      const pending = simulateModule(root, "door", { state: answered.state, event: { type: "open" } });
+      await staying();
+      expect([answered.available, answered.state, await pending]).toEqual([true, { open: false }, { available: false, module: "door", error: "simulation worker closed" }]);
+    } finally {
+      await leaving();
+      await staying();
+    }
   });
 });
