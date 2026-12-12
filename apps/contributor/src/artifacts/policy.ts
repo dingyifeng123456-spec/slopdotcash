@@ -26,6 +26,16 @@ const evidenceFileExtensions: ReadonlySet<string> = new Set([".csv", ".html", ".
 export const maxArtifactsPerRow = 8;
 export const maxArtifactsTotal = 32;
 
+const markerComment = /^<!--\s*evidence-row:[a-z0-9-]+\s*-->$/i;
+
+// Evidence hidden in an HTML comment does not count: GitHub does not render it, so a
+// link only inside a comment is not evidence a reader can see. The evidence-row
+// marker itself is a comment and stays. Comments inside fenced or inline code are
+// rendered as text, so code segments are left alone.
+export function visibleEvidenceText(text: string): string {
+  return text.split(/(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`]*`)/g).map((segment, index) => index % 2 === 1 ? segment : segment.replace(/<!--[\s\S]*?(?:-->|$)/g, (comment) => markerComment.test(comment) ? comment : "")).join("");
+}
+
 export const trustedDownloadHosts: ReadonlySet<string> = new Set([
   "github.com",
   "github-production-user-asset-6210df.s3.amazonaws.com",
@@ -143,9 +153,10 @@ function referenceUsages(text: string): ReadonlyArray<{ readonly label: string; 
 }
 
 export function markdownReferenceUrls(text: string): ReadonlyArray<{ readonly url: string; readonly presentation: Presentation }> {
-  const definitions = referenceDefinitions(text);
+  const visible = visibleEvidenceText(text);
+  const definitions = referenceDefinitions(visible);
   const urls: Array<{ readonly url: string; readonly presentation: Presentation }> = [];
-  for (const usage of referenceUsages(text)) {
+  for (const usage of referenceUsages(visible)) {
     const url = definitions.get(usage.label);
     if (url !== undefined) urls.push({ url, presentation: usage.presentation });
   }
@@ -153,19 +164,21 @@ export function markdownReferenceUrls(text: string): ReadonlyArray<{ readonly ur
 }
 
 export function withReferencedDefinitions(body: string, rowText: string): string {
-  const definitions = referenceDefinitions(body);
-  if (definitions.size === 0) return rowText;
-  const present = referenceDefinitions(rowText);
+  const visibleBody = visibleEvidenceText(body);
+  const visibleRowText = visibleEvidenceText(rowText);
+  const definitions = referenceDefinitions(visibleBody);
+  if (definitions.size === 0) return visibleRowText;
+  const present = referenceDefinitions(visibleRowText);
   const added = new Set<string>();
   const additions: string[] = [];
-  for (const usage of referenceUsages(rowText)) {
+  for (const usage of referenceUsages(visibleRowText)) {
     const url = definitions.get(usage.label);
     if (url !== undefined && present.get(usage.label) !== url && !added.has(usage.label)) {
       added.add(usage.label);
       additions.push(`[${usage.label}]: ${url}`);
     }
   }
-  return additions.length === 0 ? rowText : `${additions.join("\n")}\n${rowText}`;
+  return additions.length === 0 ? visibleRowText : `${additions.join("\n")}\n${visibleRowText}`;
 }
 
 function urlReferences(text: string): ReadonlyArray<UrlReference> {
@@ -219,7 +232,7 @@ function trustedArtifact(reference: UrlReference, paths: RepositoryPaths): Trust
 export function trustedArtifacts(text: string, repositories: ReadonlyArray<string>): ReadonlyArray<TrustedArtifact> {
   const paths = repositoryPaths(repositories);
   const artifacts = new Map<string, TrustedArtifact>();
-  for (const reference of urlReferences(text)) {
+  for (const reference of urlReferences(visibleEvidenceText(text))) {
     const artifact = trustedArtifact(reference, paths);
     if (artifact === null) continue;
     const existing = artifacts.get(artifact.identity);
@@ -318,13 +331,14 @@ function boundRowBlock(block: string): string {
 
 function extractEvidenceRows(body: string): ReadonlyMap<string, string> {
   const rows = new Map<string, string>();
-  const markers = [...body.matchAll(markerPattern)].map((match) => ({
+  const visibleBody = visibleEvidenceText(body);
+  const markers = [...visibleBody.matchAll(markerPattern)].map((match) => ({
     id: (match[1] ?? "").toLowerCase(),
     start: match.index,
     end: match.index + match[0].length,
   }));
   markers.forEach((current, index) => {
-    const rowText = withReferencedDefinitions(body, boundRowBlock(body.slice(current.end, markers[index + 1]?.start ?? body.length)));
+    const rowText = withReferencedDefinitions(visibleBody, boundRowBlock(visibleBody.slice(current.end, markers[index + 1]?.start ?? visibleBody.length)));
     if (!rows.has(current.id) || rowText.length > 0) rows.set(current.id, rowText);
   });
   return rows;
